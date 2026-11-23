@@ -1,0 +1,43 @@
+# Environment variables — never commit these
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Node modules
+node_modules/
+
+# Next.js build output
+apps/frontend/.next/
+apps/frontend/out/
+
+# NestJS build output
+apps/backend/dist/
+
+# Hardhat artifacts and cache
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+
+# Prisma generated client
+apps/backend/node_modules/.prisma/
+
+# Evidence file uploads — files are stored here at runtime, not in git
+apps/backend/uploads/
+!apps/backend/uploads/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# TypeScript build info
+*.tsbuildinfo
