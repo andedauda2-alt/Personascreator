@@ -1,0 +1,121 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Design Tokens ──────────────────────────────────────────────────────── */
+/* Values are HSL channels (no hsl() wrapper) so Tailwind can compose them   */
+/* with opacity modifiers: bg-surface/50, etc.                                */
+
+:root {
+  /* Surfaces */
+  --surface:         220 20% 97%;   /* #f5f6f8 — page background            */
+  --surface-raised:  0 0% 100%;     /* #ffffff — cards, panels              */
+  --surface-overlay: 0 0% 100%;     /* #ffffff — modals, dropdowns          */
+  --surface-sunken:  220 20% 94%;   /* #eceef2 — inputs, table rows         */
+
+  /* Borders */
+  --border:          220 16% 90%;   /* #e3e6ed                              */
+  --border-strong:   220 16% 82%;   /* #d0d5e1                              */
+
+  /* Text */
+  --text:            220 60% 15%;   /* #0f1f3d — primary                   */
+  --text-secondary:  220 15% 40%;   /* #59647a — secondary                 */
+  --text-tertiary:   220 10% 60%;   /* #8e97a8 — placeholders, hints       */
+  --text-inverse:    0 0% 100%;     /* #ffffff                              */
+
+  /* Sidebar */
+  --sidebar-bg:      220 60% 15%;   /* #0f1f3d — navy                      */
+  --sidebar-text:    220 30% 75%;   /* #9baac4 — idle nav items            */
+  --sidebar-active:  213 94% 68%;   /* #60a5fa — active nav text           */
+  --sidebar-hover:   220 55% 22%;   /* #172d50 — hover bg                  */
+  --sidebar-border:  220 50% 20%;   /* #142644 — divider                   */
+}
+
+.dark {
+  /* Surfaces */
+  --surface:         224 25% 10%;   /* #141922 — page background            */
+  --surface-raised:  224 25% 14%;   /* #1a2130 — cards, panels              */
+  --surface-overlay: 224 25% 17%;   /* #1e2638 — modals, dropdowns          */
+  --surface-sunken:  224 25% 8%;    /* #101620 — inputs, table rows         */
+
+  /* Borders */
+  --border:          224 20% 22%;   /* #2a3347                              */
+  --border-strong:   224 20% 28%;   /* #35405a                              */
+
+  /* Text */
+  --text:            220 30% 92%;   /* #e2e8f4 — primary                   */
+  --text-secondary:  220 15% 65%;   /* #93a0b8 — secondary                 */
+  --text-tertiary:   220 10% 45%;   /* #686f7e — placeholders, hints       */
+  --text-inverse:    220 60% 15%;   /* #0f1f3d                              */
+
+  /* Sidebar stays dark in both themes */
+  --sidebar-bg:      224 30% 8%;    /* #0d111a                              */
+  --sidebar-text:    220 20% 60%;   /* #8896b3                              */
+  --sidebar-active:  213 94% 68%;   /* #60a5fa                              */
+  --sidebar-hover:   224 25% 14%;   /* #1a2130                              */
+  --sidebar-border:  224 20% 15%;   /* #1c2335                              */
+}
+
+/* ─── Base ───────────────────────────────────────────────────────────────── */
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Prevent theme flash — script in layout.tsx sets class before paint */
+  color-scheme: light dark;
+}
+
+body {
+  background-color: hsl(var(--surface));
+  color: hsl(var(--text));
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ─── Focus ring ─────────────────────────────────────────────────────────── */
+*:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ─── Scrollbar (Webkit) ─────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border-strong));
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--text-tertiary));
+}
+
+/* ─── Utility layer ──────────────────────────────────────────────────────── */
+@layer utilities {
+  .sidebar-item-base {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer select-none w-full;
+    color: hsl(var(--sidebar-text));
+  }
+  .sidebar-item-base:hover {
+    background-color: hsl(var(--sidebar-hover));
+    color: hsl(var(--text-inverse));
+  }
+  .sidebar-item-active {
+    background-color: hsl(var(--sidebar-hover));
+    color: hsl(var(--sidebar-active));
+  }
+  .card-base {
+    @apply bg-surface-raised rounded-xl border border-border shadow-card;
+  }
+  .input-base {
+    @apply w-full rounded-lg border border-border bg-surface-sunken px-3 py-2 text-sm text-text placeholder:text-text-tertiary
+           focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent
+           transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+}
