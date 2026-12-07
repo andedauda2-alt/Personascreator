@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Megaphone,
@@ -10,8 +10,11 @@ import {
   Settings,
   ShieldCheck,
   X,
+  LogOut,
 } from "lucide-react";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import { apiFetch } from "@/lib/api";
+import type { SafeUser } from "@/lib/api";
 
 interface NavItem {
   href: string;
@@ -36,18 +39,27 @@ interface SidebarProps {
   role: "brand" | "influencer";
   mobileOpen?: boolean;
   onMobileClose?: () => void;
+  user?: SafeUser;
 }
 
-export default function Sidebar({ role, mobileOpen = false, onMobileClose }: SidebarProps) {
+export default function Sidebar({ role, mobileOpen = false, onMobileClose, user }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const nav = role === "brand" ? brandNav : influencerNav;
 
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
 
+  async function handleLogout() {
+    try {
+      await apiFetch("/auth/logout", { method: "POST" });
+    } catch {}
+    router.push("/login");
+    router.refresh();
+  }
+
   return (
     <>
-      {/* Mobile overlay */}
       {mobileOpen && (
         <div
           className="fixed inset-0 z-20 bg-black/50 lg:hidden"
@@ -56,7 +68,6 @@ export default function Sidebar({ role, mobileOpen = false, onMobileClose }: Sid
         />
       )}
 
-      {/* Sidebar panel */}
       <aside
         className={[
           "fixed inset-y-0 left-0 z-30 flex flex-col w-60 transition-transform duration-200",
@@ -77,8 +88,6 @@ export default function Sidebar({ role, mobileOpen = false, onMobileClose }: Sid
             </div>
             <span className="font-semibold text-sm text-white">PersonasCreator</span>
           </Link>
-
-          {/* Mobile close button */}
           <button
             onClick={onMobileClose}
             className="lg:hidden text-[hsl(var(--sidebar-text))] hover:text-white transition-colors cursor-pointer"
@@ -115,7 +124,6 @@ export default function Sidebar({ role, mobileOpen = false, onMobileClose }: Sid
           className="shrink-0 px-3 py-4 space-y-1"
           style={{ borderTop: "1px solid hsl(var(--sidebar-border))" }}
         >
-          {/* Theme toggle */}
           <div className="flex items-center justify-between px-1">
             <span className="text-xs font-medium" style={{ color: "hsl(var(--sidebar-text))" }}>
               Theme
@@ -123,23 +131,33 @@ export default function Sidebar({ role, mobileOpen = false, onMobileClose }: Sid
             <ThemeToggle />
           </div>
 
-          {/* Role badge + logout */}
-          <div className="flex items-center justify-between px-1 mt-2">
-            <span
-              className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white"
-            >
-              {role === "brand" ? "Brand" : "Influencer"}
-            </span>
-            {/* Logout placeholder — wired to API in backend integration */}
-            <button
-              className="text-xs cursor-pointer transition-colors"
-              style={{ color: "hsl(var(--sidebar-text))" }}
-              onMouseOver={(e) => (e.currentTarget.style.color = "white")}
-              onMouseOut={(e) => (e.currentTarget.style.color = "hsl(var(--sidebar-text))")}
-              type="button"
-            >
-              Log out
-            </button>
+          {/* User info + logout */}
+          <div className="px-1 mt-2 flex flex-col gap-1.5">
+            {user && (
+              <div className="truncate">
+                <p className="text-xs font-medium text-white truncate">{user.name}</p>
+                <p className="text-2xs truncate" style={{ color: "hsl(var(--sidebar-text))", fontSize: "0.65rem" }}>
+                  {user.email}
+                </p>
+              </div>
+            )}
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-white/10 text-white">
+                {role === "brand" ? "Brand" : "Influencer"}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-1 text-xs cursor-pointer transition-colors"
+                style={{ color: "hsl(var(--sidebar-text))" }}
+                onMouseOver={(e) => (e.currentTarget.style.color = "white")}
+                onMouseOut={(e) => (e.currentTarget.style.color = "hsl(var(--sidebar-text))")}
+                type="button"
+                aria-label="Log out"
+              >
+                <LogOut size={12} aria-hidden="true" />
+                Log out
+              </button>
+            </div>
           </div>
         </div>
       </aside>

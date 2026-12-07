@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Patch,
+  Post,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -36,10 +37,10 @@ export class UsersController {
     return { user: profile };
   }
 
-  /** PATCH /api/v1/users/me/password — change password (requires current) */
-  @Patch('me/password')
+  /** POST /api/v1/users/me/password — alias (some clients send POST) */
+  @Post('me/password')
   @HttpCode(200)
-  async changePassword(@CurrentUser() user: SafeUser, @Body() dto: ChangePasswordDto) {
+  async changePasswordPost(@CurrentUser() user: SafeUser, @Body() dto: ChangePasswordDto) {
     await this.users.changePassword(user.id, dto.currentPassword, dto.newPassword);
     return { ok: true };
   }

@@ -1,53 +1,36 @@
 import Link from "next/link";
-import {
-  FileText,
-  Zap,
-  DollarSign,
-  Eye,
-} from "lucide-react";
+import { FileText, Zap, DollarSign, Eye } from "lucide-react";
 import DashboardShell from "@/components/layout/DashboardShell";
 import PageHeader from "@/components/ui/PageHeader";
 import StatCard from "@/components/ui/StatCard";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import SampleDataBanner from "@/components/ui/SampleDataBanner";
-import {
-  DEMO_CAMPAIGNS,
-  DEMO_BRAND_STATS,
-  formatNGN,
-  formatNumber,
-  type CampaignStatus,
-} from "@/lib/demo-data";
+import { requireRole } from "@/lib/auth";
+import { serverFetch, formatNGN, statusToBadgeVariant, statusLabel, type Campaign } from "@/lib/api";
 
-function statusToBadgeVariant(
-  status: CampaignStatus
-): "draft" | "active" | "review" | "finalized" {
-  const map: Record<CampaignStatus, "draft" | "active" | "review" | "finalized"> = {
-    DRAFT: "draft",
-    ACTIVE: "active",
-    UNDER_REVIEW: "review",
-    FINALIZED: "finalized",
-  };
-  return map[status];
-}
+export default async function BrandDashboardPage() {
+  const { user, cookie } = await requireRole("BRAND");
 
-function statusLabel(status: CampaignStatus): string {
-  const labels: Record<CampaignStatus, string> = {
-    DRAFT: "Draft",
-    ACTIVE: "Active",
-    UNDER_REVIEW: "Under Review",
-    FINALIZED: "Finalized",
-  };
-  return labels[status];
-}
+  let campaigns: Campaign[] = [];
+  let fetchError = false;
+  try {
+    campaigns = await serverFetch<Campaign[]>("/campaigns", cookie);
+  } catch {
+    fetchError = true;
+  }
 
-export default function BrandDashboardPage() {
+  // Compute stats from real data
+  const total = campaigns.length;
+  const active = campaigns.filter((c) => c.status === "ACTIVE").length;
+  const totalBudget = campaigns.reduce((sum, c) => sum + Number(c.budget), 0);
+  const recent = campaigns.slice(0, 5);
+
   return (
-    <DashboardShell role="brand">
+    <DashboardShell role="brand" user={user}>
       <PageHeader
         title="Overview"
-        subtitle="Your campaigns and performance at a glance"
+        subtitle={`Welcome back, ${user.name}`}
         action={
           <Link href="/campaigns/new">
             <Button size="md">New campaign</Button>
@@ -55,31 +38,35 @@ export default function BrandDashboardPage() {
         }
       />
 
-      <SampleDataBanner />
+      {fetchError && (
+        <div className="mb-5 px-3 py-2 rounded-lg bg-status-danger-bg text-status-danger text-sm">
+          Could not load campaigns. Check your connection and refresh.
+        </div>
+      )}
 
       {/* ── Stat cards ───────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <StatCard
           label="Total campaigns"
-          value={DEMO_BRAND_STATS.totalCampaigns}
+          value={total}
           icon={<FileText size={16} />}
         />
         <StatCard
           label="Active"
-          value={DEMO_BRAND_STATS.activeCampaigns}
+          value={active}
           icon={<Zap size={16} />}
           accent
         />
         <StatCard
           label="Total budget"
-          value={formatNGN(DEMO_BRAND_STATS.totalBudgetNGN)}
+          value={formatNGN(totalBudget)}
           note="Across all campaigns"
           icon={<DollarSign size={16} />}
         />
         <StatCard
-          label="Reported reach"
-          value={formatNumber(DEMO_BRAND_STATS.totalReportedReach)}
-          note="Illustrative — not verified"
+          label="Under review"
+          value={campaigns.filter((c) => c.status === "UNDER_REVIEW").length}
+          note="Awaiting assessment"
           icon={<Eye size={16} />}
         />
       </div>
@@ -93,31 +80,40 @@ export default function BrandDashboardPage() {
           </Link>
         </div>
 
-        <div className="divide-y divide-border">
-          {DEMO_CAMPAIGNS.map((campaign) => (
-            <div
-              key={campaign.id}
-              className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-surface-sunken transition-colors"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-text truncate">{campaign.name}</p>
-                <p className="text-xs text-text-tertiary mt-0.5">
-                  {campaign.platform} · {campaign.influencer}
-                </p>
+        {campaigns.length === 0 && !fetchError ? (
+          <p className="px-5 py-10 text-sm text-center text-text-tertiary">
+            No campaigns yet.{" "}
+            <Link href="/campaigns/new" className="text-accent hover:underline">
+              Create your first campaign
+            </Link>
+          </p>
+        ) : (
+          <div className="divide-y divide-border">
+            {recent.map((campaign) => (
+              <div
+                key={campaign.id}
+                className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-surface-sunken transition-colors"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-text truncate">{campaign.name}</p>
+                  <p className="text-xs text-text-tertiary mt-0.5">
+                    {campaign.platform} · {campaign.participants.length} participant{campaign.participants.length !== 1 ? "s" : ""}
+                  </p>
+                </div>
+                <div className="hidden sm:flex items-center gap-5 text-sm text-text-secondary flex-shrink-0">
+                  <span>{formatNGN(campaign.budget)}</span>
+                  <Badge
+                    variant={statusToBadgeVariant(campaign.status)}
+                    label={statusLabel(campaign.status)}
+                  />
+                </div>
+                <Link href={`/campaigns/${campaign.id}`}>
+                  <Button variant="secondary" size="sm">View</Button>
+                </Link>
               </div>
-              <div className="hidden sm:flex items-center gap-5 text-sm text-text-secondary flex-shrink-0">
-                <span>{formatNGN(campaign.budget)}</span>
-                <Badge
-                  variant={statusToBadgeVariant(campaign.status)}
-                  label={statusLabel(campaign.status)}
-                />
-              </div>
-              <Link href={`/campaigns/${campaign.id}`}>
-                <Button variant="secondary" size="sm">View</Button>
-              </Link>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Card>
     </DashboardShell>
   );
