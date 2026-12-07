@@ -1,0 +1,326 @@
+// prisma/schema.prisma
+// PersonasCreator — Database Schema v1.0
+//
+// Key decisions:
+//   DEC-004 — AssessmentResult enum renamed to AssessmentOutcome to avoid
+//              Prisma name collision with the AssessmentResult model.
+//   DEC-003 — submissions.metrics stored as JSONB for flexible metric keys.
+//   DEC-005 — evidence_files.storage_path never returned in API responses.
+//   DEC-014 — verification_logs.campaign_id has no FK (accepts unknown IDs).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  BRAND
+  INFLUENCER
+}
+
+enum CampaignPlatform {
+  INSTAGRAM
+  TIKTOK
+  YOUTUBE
+  TWITTER
+  OTHER
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  UNDER_REVIEW
+  FINALIZED
+}
+
+enum TargetMetric {
+  REACH
+  IMPRESSIONS
+  ENGAGEMENT_RATE
+  CLICKS
+  VIEWS
+  LIKES
+  COMMENTS
+}
+
+enum TargetOperator {
+  GTE
+  LTE
+  EQ
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+}
+
+// DEC-004: renamed from AssessmentResult to AssessmentOutcome to prevent
+// collision with the AssessmentResult model below.
+enum AssessmentOutcome {
+  MET
+  PARTIALLY_MET
+  NOT_MET
+  MISSING
+}
+
+enum ChainStatus {
+  NOT_SUBMITTED
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+enum VerificationResult {
+  VERIFIED
+  ALTERED
+  NOT_FOUND
+  PARSE_ERROR
+}
+
+// ─── Users and Profiles ───────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole
+  name         String
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  brandProfile      BrandProfile?
+  influencerProfile InfluencerProfile?
+  ownedCampaigns    Campaign[]            @relation("CampaignOwner")
+  submissions       Submission[]
+  participations    CampaignParticipant[]
+
+  @@map("users")
+}
+
+model BrandProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique @map("user_id")
+  companyName String   @map("company_name")
+  industry    String?
+  website     String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("brand_profiles")
+}
+
+model InfluencerProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique @map("user_id")
+  bio             String?
+  primaryPlatform String?  @map("primary_platform")
+  handle          String?
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("influencer_profiles")
+}
+
+// ─── Campaigns ────────────────────────────────────────────────────────────────
+
+model Campaign {
+  id          String           @id @default(uuid())
+  ownerId     String           @map("owner_id")
+  name        String
+  description String?
+  platform    CampaignPlatform
+  startDate   DateTime         @map("start_date") @db.Date
+  endDate     DateTime         @map("end_date") @db.Date
+  budget      Decimal          @db.Decimal(14, 2)
+  currency    String           @default("NGN")
+  status      CampaignStatus   @default(DRAFT)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  owner             User                  @relation("CampaignOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  targets           PerformanceTarget[]
+  invitations       Invitation[]
+  participants      CampaignParticipant[]
+  submissions       Submission[]
+  assessmentResults AssessmentResult[]
+  report            Report?
+  blockchainRecords BlockchainRecord[]
+
+  @@index([ownerId], name: "campaigns_owner_id_idx")
+  @@index([status], name: "campaigns_status_idx")
+  @@map("campaigns")
+}
+
+model PerformanceTarget {
+  id          String         @id @default(uuid())
+  campaignId  String         @map("campaign_id")
+  metricName  TargetMetric   @map("metric_name")
+  operator    TargetOperator
+  targetValue Decimal        @map("target_value") @db.Decimal(14, 4)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  campaign          Campaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  assessmentResults AssessmentResult[]
+
+  @@unique([campaignId, metricName], name: "unique_target_per_metric")
+  @@map("performance_targets")
+}
+
+// ─── Invitations and Participants ─────────────────────────────────────────────
+
+model Invitation {
+  id           String           @id @default(uuid())
+  campaignId   String           @map("campaign_id")
+  invitedEmail String           @map("invited_email")
+  token        String           @unique
+  status       InvitationStatus @default(PENDING)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  expiresAt    DateTime         @map("expires_at")
+  acceptedAt   DateTime?        @map("accepted_at")
+
+  campaign    Campaign             @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  participant CampaignParticipant?
+
+  @@unique([campaignId, invitedEmail], name: "unique_invitation_per_campaign")
+  @@index([token], name: "invitations_token_idx")
+  @@map("invitations")
+}
+
+model CampaignParticipant {
+  id           String   @id @default(uuid())
+  campaignId   String   @map("campaign_id")
+  userId       String   @map("user_id")
+  invitationId String   @unique @map("invitation_id")
+  joinedAt     DateTime @default(now()) @map("joined_at")
+
+  campaign   Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+
+  @@unique([campaignId, userId], name: "unique_participant_per_campaign")
+  @@index([campaignId], name: "participants_campaign_id_idx")
+  @@map("campaign_participants")
+}
+
+// ─── Submissions and Evidence ─────────────────────────────────────────────────
+
+model Submission {
+  id          String   @id @default(uuid())
+  campaignId  String   @map("campaign_id")
+  submitterId String   @map("submitter_id")
+  postUrls    String[] @map("post_urls")
+  metrics     Json
+  version     Int      @default(1)
+  notes       String?
+  submittedAt DateTime @default(now()) @map("submitted_at")
+
+  campaign          Campaign           @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  submitter         User               @relation(fields: [submitterId], references: [id], onDelete: Restrict)
+  evidenceFiles     EvidenceFile[]
+  assessmentResults AssessmentResult[]
+
+  @@unique([campaignId, submitterId, version], name: "unique_submission_version")
+  @@index([campaignId], name: "submissions_campaign_id_idx")
+  @@index([submitterId], name: "submissions_submitter_id_idx")
+  @@index([campaignId, submitterId], name: "submissions_campaign_submitter_idx")
+  @@map("submissions")
+}
+
+model EvidenceFile {
+  id           String   @id @default(uuid())
+  submissionId String   @map("submission_id")
+  originalName String   @map("original_name")
+  storagePath  String   @map("storage_path")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  uploadedAt   DateTime @default(now()) @map("uploaded_at")
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId], name: "evidence_submission_id_idx")
+  @@map("evidence_files")
+}
+
+// ─── Assessment ───────────────────────────────────────────────────────────────
+
+// DEC-004: The result field uses AssessmentOutcome (the renamed enum).
+// The model itself retains the name AssessmentResult as designed.
+model AssessmentResult {
+  id             String            @id @default(uuid())
+  campaignId     String            @map("campaign_id")
+  submissionId   String            @map("submission_id")
+  targetId       String            @map("target_id")
+  result         AssessmentOutcome
+  submittedValue Decimal?          @map("submitted_value") @db.Decimal(14, 4)
+  flag           String?
+  assessedAt     DateTime          @default(now()) @map("assessed_at")
+
+  campaign   Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  submission Submission        @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  target     PerformanceTarget @relation(fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId], name: "assessment_campaign_id_idx")
+  @@map("assessment_results")
+}
+
+// ─── Reports and Blockchain ───────────────────────────────────────────────────
+
+model Report {
+  id          String      @id @default(uuid())
+  campaignId  String      @unique @map("campaign_id")
+  reportJson  Json        @map("report_json")
+  reportHash  String?     @map("report_hash")
+  finalizedAt DateTime?   @map("finalized_at")
+  chainStatus ChainStatus @default(NOT_SUBMITTED) @map("chain_status")
+  retryCount  Int         @default(0) @map("retry_count")
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  campaign         Campaign          @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  blockchainRecord BlockchainRecord?
+
+  @@map("reports")
+}
+
+model BlockchainRecord {
+  id              String   @id @default(uuid())
+  reportId        String   @unique @map("report_id")
+  campaignId      String   @map("campaign_id")
+  reportHash      String   @map("report_hash")
+  txHash          String   @map("tx_hash")
+  contractAddress String   @map("contract_address")
+  blockNumber     BigInt?  @map("block_number")
+  recordedAt      DateTime @default(now()) @map("recorded_at")
+
+  report   Report   @relation(fields: [reportId], references: [id], onDelete: Restrict)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+
+  @@map("blockchain_records")
+}
+
+// ─── Verification Log ─────────────────────────────────────────────────────────
+
+// DEC-014: campaign_id has no FK — the endpoint is public and must accept
+// requests for campaigns that do not exist (correct response: NOT_FOUND).
+model VerificationLog {
+  id            String             @id @default(uuid())
+  campaignId    String?            @map("campaign_id")
+  submittedHash String?            @map("submitted_hash")
+  result        VerificationResult
+  ipAddress     String?            @map("ip_address")
+  checkedAt     DateTime           @default(now()) @map("checked_at")
+
+  @@map("verification_logs")
+}

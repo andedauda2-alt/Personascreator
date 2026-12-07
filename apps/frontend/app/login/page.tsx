@@ -1,25 +1,37 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import Card from "@/components/ui/Card";
+import { apiFetch, type AuthResponse } from "@/lib/api";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setIsLoading(true);
-    // TODO (backend integration): POST /api/v1/auth/login
-    // Simulating async for UX demo purposes
-    setTimeout(() => setIsLoading(false), 800);
+    try {
+      const { user } = await apiFetch<AuthResponse>("/auth/login", {
+        method: "POST",
+        body: { email, password },
+      });
+      router.push(user.role === "INFLUENCER" ? "/influencer" : "/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (

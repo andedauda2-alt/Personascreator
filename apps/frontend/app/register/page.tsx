@@ -1,26 +1,46 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShieldCheck, Building2, Sparkles } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import Card from "@/components/ui/Card";
+import { apiFetch, type AuthResponse } from "@/lib/api";
 
 type AccountType = "BRAND" | "INFLUENCER";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [accountType, setAccountType] = useState<AccountType>("BRAND");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     setIsLoading(true);
-    // TODO (backend integration): POST /api/v1/auth/register
-    setTimeout(() => setIsLoading(false), 800);
+    try {
+      const { user } = await apiFetch<AuthResponse>("/auth/register", {
+        method: "POST",
+        body: {
+          email,
+          password,
+          name,
+          role: accountType,
+        },
+      });
+      router.push(user.role === "INFLUENCER" ? "/influencer" : "/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration failed");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -40,6 +60,12 @@ export default function RegisterPage() {
             Start verifying your campaigns today.
           </p>
         </div>
+
+        {error && (
+          <div className="mb-4 px-3 py-2 rounded-lg bg-status-danger-bg text-status-danger text-sm">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {/* Account type selector */}
