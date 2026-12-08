@@ -1,0 +1,11 @@
+# Secrets — never commit
+.env
+
+# Hardhat generated output
+artifacts/
+cache/
+typechain-types/
+dist/
+
+# Node
+node_modules/
