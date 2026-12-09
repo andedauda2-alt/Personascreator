@@ -1,6 +1,7 @@
 {
-  "buildCommand": "cd apps/frontend && npm install && npm run build",
-  "outputDirectory": "apps/frontend/.next",
-  "installCommand": "echo 'skip root install'",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "rootDirectory": "apps/frontend",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install",
+  "outputDirectory": ".next"
 }
