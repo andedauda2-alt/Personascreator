@@ -58,7 +58,6 @@ export default function EditCampaignPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
 
-  const [_campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -80,10 +79,8 @@ export default function EditCampaignPage() {
           setLoadError(
             `This campaign is ${c.status.toLowerCase()} and can no longer be edited.`
           );
-          setCampaign(c);
           return;
         }
-        setCampaign(c);
         setName(c.name);
         setDescription(c.description ?? "");
         setPlatform(c.platform as Platform);
