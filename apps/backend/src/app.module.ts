@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
@@ -16,12 +18,21 @@ import { VerificationModule } from './verification/verification.module';
  * AppModule — root NestJS module.
  *
  * PrismaModule is @Global and provides PrismaService to all modules.
- * All feature modules are stubs in Phase 1; they will be filled in
- * during Phases 2–7.
+ *
+ * ThrottlerModule is registered globally:
+ *   - default: 100 requests per 60 s (comfortable for normal API use)
+ *   - auth routes apply a stricter @Throttle override (10 req / 60 s)
  */
 @Module({
   imports: [
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60_000,  // ms
+        limit: 100,
+      },
+    ]),
     PrismaModule,
     UsersModule,
     AuthModule,
@@ -33,6 +44,10 @@ import { VerificationModule } from './verification/verification.module';
     ReportsModule,
     BlockchainModule,
     VerificationModule,
+  ],
+  providers: [
+    // Apply ThrottlerGuard globally via DI so it can access ThrottlerStorage
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule {}

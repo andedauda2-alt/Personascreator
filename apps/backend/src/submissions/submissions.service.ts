@@ -133,48 +133,71 @@ export class SubmissionsService {
     });
   }
 
-  async listForUser(user: SafeUser, campaignId?: string) {
+  async listForUser(user: SafeUser, campaignId?: string, page = 1, limit = 20) {
+    const take = Math.min(Math.max(Number(limit) || 20, 1), 100);
+    const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
     const filter = campaignId ? { campaignId } : {};
+
     if (user.role === UserRole.INFLUENCER) {
-      const submissions = await this.prisma.submission.findMany({
-        where: { submitterId: user.id, ...filter },
-        orderBy: { submittedAt: 'desc' },
-        include: {
-          campaign: {
-            include: {
-              owner: {
-                select: {
-                  name: true,
-                  brandProfile: { select: { companyName: true } },
+      const [submissions, total] = await this.prisma.$transaction([
+        this.prisma.submission.findMany({
+          where: { submitterId: user.id, ...filter },
+          orderBy: { submittedAt: 'desc' },
+          skip,
+          take,
+          include: {
+            campaign: {
+              include: {
+                owner: {
+                  select: {
+                    name: true,
+                    brandProfile: { select: { companyName: true } },
+                  },
                 },
               },
             },
+            evidenceFiles: { select: { id: true } },
+            assessmentResults: { select: { result: true } },
           },
-          evidenceFiles: { select: { id: true } },
-          assessmentResults: { select: { result: true } },
-        },
-      });
-      return submissions.map((s) => this.mapSubmission(s));
+        }),
+        this.prisma.submission.count({ where: { submitterId: user.id, ...filter } }),
+      ]);
+      return {
+        submissions: submissions.map((s) => this.mapSubmission(s)),
+        total,
+        page: Math.max(Number(page) || 1, 1),
+        limit: take,
+      };
     }
 
     // Brand: submissions on their owned campaigns
-    const submissions = await this.prisma.submission.findMany({
-      where: { campaign: { ownerId: user.id }, ...filter },
-      orderBy: { submittedAt: 'desc' },
-      take: 20,
-      include: {
-        submitter: { include: { influencerProfile: true } },
-        campaign: { select: { id: true, name: true, platform: true, status: true } },
-        evidenceFiles: { select: { id: true } },
-        assessmentResults: { select: { result: true } },
-      },
-    });
-    return submissions.map((s) => ({
-      ...this.mapSubmission(s),
-      platform: s.campaign.platform,
-      influencerName: s.submitter.name,
-      influencerHandle: s.submitter.influencerProfile?.handle ?? null,
-    }));
+    const [submissions, total] = await this.prisma.$transaction([
+      this.prisma.submission.findMany({
+        where: { campaign: { ownerId: user.id }, ...filter },
+        orderBy: { submittedAt: 'desc' },
+        skip,
+        take,
+        include: {
+          submitter: { include: { influencerProfile: true } },
+          campaign: { select: { id: true, name: true, platform: true, status: true } },
+          evidenceFiles: { select: { id: true } },
+          assessmentResults: { select: { result: true } },
+        },
+      }),
+      this.prisma.submission.count({ where: { campaign: { ownerId: user.id }, ...filter } }),
+    ]);
+
+    return {
+      submissions: submissions.map((s) => ({
+        ...this.mapSubmission(s),
+        platform: s.campaign.platform,
+        influencerName: s.submitter.name,
+        influencerHandle: s.submitter.influencerProfile?.handle ?? null,
+      })),
+      total,
+      page: Math.max(Number(page) || 1, 1),
+      limit: take,
+    };
   }
 
   private mapSubmission(s: {

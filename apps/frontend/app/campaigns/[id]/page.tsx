@@ -70,9 +70,16 @@ export default async function CampaignDetailPage({ params }: Props) {
         title={campaign.name}
         subtitle={`${campaign.platform} · ${formatNGN(campaign.budget)} · ${campaign.currency}`}
         action={
-          <Link href={isBrand ? "/campaigns" : "/influencer"}>
-            <Button variant="secondary" size="sm">Back</Button>
-          </Link>
+          <div className="flex gap-2">
+            {isBrand && campaign.status === "DRAFT" && (
+              <Link href={`/campaigns/${campaign.id}/edit`}>
+                <Button variant="secondary" size="sm">Edit</Button>
+              </Link>
+            )}
+            <Link href={isBrand ? "/campaigns" : "/influencer"}>
+              <Button variant="secondary" size="sm">Back</Button>
+            </Link>
+          </div>
         }
       />
 

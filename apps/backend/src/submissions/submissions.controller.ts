@@ -32,13 +32,24 @@ export class SubmissionsController {
     return this.submissions.create(user, dto);
   }
 
-  /** GET /api/v1/submissions — own list, optionally filtered by campaign. */
+  /**
+   * GET /api/v1/submissions
+   * Accepts optional query params:
+   *   campaignId — filter by campaign UUID
+   *   page       — 1-based page number (default: 1)
+   *   limit      — items per page, 1–100 (default: 20)
+   *
+   * Returns { submissions, total, page, limit }
+   * Existing callers that destructure { submissions } continue to work.
+   */
   @Get()
   async list(
     @CurrentUser() user: SafeUser,
     @Query('campaignId') campaignId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return { submissions: await this.submissions.listForUser(user, campaignId) };
+    return this.submissions.listForUser(user, campaignId, Number(page), Number(limit));
   }
 
   @Get(':id')

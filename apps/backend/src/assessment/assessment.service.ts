@@ -9,7 +9,6 @@ import {
   Campaign,
   CampaignStatus,
   PerformanceTarget,
-  Submission,
   TargetOperator,
   TargetMetric,
 } from '@prisma/client';
@@ -173,57 +172,63 @@ export class AssessmentService {
     };
   }
 
-  /** Replace any previous assessment rows for this campaign. */
+  /**
+   * Replace any previous assessment rows for this campaign atomically.
+   * Uses a transaction to delete all existing rows and re-insert fresh
+   * ones in one operation — a failed insert leaves no partial state.
+   */
   private async persist(campaign: CampaignWithDeps) {
+    // Collect the new rows first (outside the transaction — no DB writes yet)
+    type NewRow = Parameters<typeof this.prisma.assessmentResult.create>[0]['data'];
+    const rows: NewRow[] = [];
+
     for (const participant of campaign.participants) {
       const submission = await this.submissions.latestForParticipant(
         campaign.id,
         participant.userId,
       );
       if (!submission) continue;
-      await this.persistForSubmission(campaign, submission);
-    }
-  }
 
-  private async persistForSubmission(
-    campaign: CampaignWithDeps,
-    submission: Submission & { evidenceFiles: { id: string }[] },
-  ) {
-    const metrics = (submission.metrics ?? {}) as Record<string, number>;
-    const hasEvidence = submission.evidenceFiles.length > 0;
-    const inWindow = submission.submittedAt <= campaign.endDate;
+      const metrics = (submission.metrics ?? {}) as Record<string, number>;
+      const hasEvidence = submission.evidenceFiles.length > 0;
+      const inWindow = submission.submittedAt <= campaign.endDate;
 
-    for (const target of campaign.targets) {
-      const submittedRaw = metrics[target.metricName];
-      const submitted = submittedRaw != null ? Number(submittedRaw) : null;
+      for (const target of campaign.targets) {
+        const submittedRaw = metrics[target.metricName];
+        const submitted = submittedRaw != null ? Number(submittedRaw) : null;
 
-      let result: AssessmentOutcome = AssessmentOutcome.MISSING;
-      if (submitted != null) {
-        result = this.evaluate(target.operator, target.targetValue.toNumber(), submitted);
-        if (!hasEvidence && result === AssessmentOutcome.MET) {
-          result = AssessmentOutcome.PARTIALLY_MET;
+        let result: AssessmentOutcome = AssessmentOutcome.MISSING;
+        if (submitted != null) {
+          result = this.evaluate(target.operator, target.targetValue.toNumber(), submitted);
+          if (!hasEvidence && result === AssessmentOutcome.MET) {
+            result = AssessmentOutcome.PARTIALLY_MET;
+          }
         }
-      }
 
-      const flags: string[] = [];
-      if (submitted == null) flags.push(`No value submitted for ${target.metricName}`);
-      if (!hasEvidence) flags.push('No supporting evidence uploaded');
-      if (!inWindow) flags.push('Submitted after the campaign window closed');
-      if (result === AssessmentOutcome.PARTIALLY_MET && submitted != null) {
-        flags.push(`${target.metricName} below target`);
-      }
+        const flags: string[] = [];
+        if (submitted == null) flags.push(`No value submitted for ${target.metricName}`);
+        if (!hasEvidence) flags.push('No supporting evidence uploaded');
+        if (!inWindow) flags.push('Submitted after the campaign window closed');
+        if (result === AssessmentOutcome.PARTIALLY_MET && submitted != null) {
+          flags.push(`${target.metricName} below target`);
+        }
 
-      await this.prisma.assessmentResult.create({
-        data: {
+        rows.push({
           campaignId: campaign.id,
           submissionId: submission.id,
           targetId: target.id,
           result,
           submittedValue: submitted,
           flag: flags.length > 0 ? flags.join('; ') : null,
-        },
-      });
+        });
+      }
     }
+
+    // Atomic replace: delete old rows + insert new rows in one transaction
+    await this.prisma.$transaction([
+      this.prisma.assessmentResult.deleteMany({ where: { campaignId: campaign.id } }),
+      ...rows.map((data) => this.prisma.assessmentResult.create({ data })),
+    ]);
   }
 
   /** Stored assessment rows for the campaign (brand owner only). */

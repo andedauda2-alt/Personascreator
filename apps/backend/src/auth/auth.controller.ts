@@ -8,6 +8,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService, SafeUser } from './auth.service';
 import { RegisterDto, LoginDto } from './dto/auth.dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -26,11 +27,15 @@ function setAuthCookie(res: Response, token: string) {
   });
 }
 
+/** Stricter throttle for credential-bearing endpoints: 10 attempts per minute. */
+const AUTH_THROTTLE = { default: { ttl: 60_000, limit: 10 } } as const;
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('register')
+  @Throttle(AUTH_THROTTLE)
   async register(
     @Body() dto: RegisterDto,
     @Res({ passthrough: true }) res: Response,
@@ -42,6 +47,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @Throttle(AUTH_THROTTLE)
   async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,

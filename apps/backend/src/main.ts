@@ -7,44 +7,65 @@ import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
 
 /**
- * main.ts â€” NestJS application bootstrap.
+ * Validates critical environment variables before the application starts.
+ * Throws immediately — with a safe message that does not reveal values —
+ * so a misconfigured deployment fails fast rather than running insecurely.
+ */
+function assertRequiredEnv(): void {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.trim().length < 32) {
+    throw new Error(
+      'JWT_SECRET is missing or too short. ' +
+        'Set a random string of at least 32 characters in your environment. ' +
+        'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"',
+    );
+  }
+}
+
+/**
+ * main.ts — NestJS application bootstrap.
  *
- * Security configuration applied here (DEC-002, architecture.md Â§7):
+ * Security configuration applied here:
+ *   - assertRequiredEnv: fails fast when JWT_SECRET is absent or too short
  *   - helmet: standard HTTP security headers
- *   - cookieParser: required for reading httpOnly JWT cookies (Phase 2)
+ *   - cookieParser: required for reading httpOnly JWT cookies
  *   - ValidationPipe (global): class-validator enforcement on all DTOs
  *   - GlobalHttpExceptionFilter: standard { statusCode, message, error } shape
- *   - CORS: restricted to FRONTEND_URL (Phase 2 onwards)
+ *   - CORS: restricted to FRONTEND_URL
  */
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
+
+  // Fail fast — before any module initialises
+  assertRequiredEnv();
+
   const app = await NestFactory.create(AppModule);
 
   // Security headers
   app.use(helmet());
 
-  // Cookie parsing (required for JWT httpOnly cookie auth in Phase 2)
+  // Cookie parsing (required for JWT httpOnly cookie auth)
   app.use(cookieParser());
 
-  // Global prefix â€” all routes are under /api/v1
+  // Global prefix — all routes are under /api/v1
   app.setGlobalPrefix('api/v1');
 
   // Global input validation using class-validator
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true,       // Strip fields not in DTO
+      whitelist: true,
       forbidNonWhitelisted: false,
-      transform: true,       // Auto-transform payloads to DTO class instances
+      transform: true,
       transformOptions: {
         enableImplicitConversion: true,
       },
     }),
   );
 
-  // Global exception filter â€” standard error response shape
+  // Global exception filter — standard error response shape
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
 
-  // CORS â€” restricted to frontend origin; credentials required for cookies
+  // CORS — restricted to frontend origin; credentials required for cookies
   app.enableCors({
     origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
     credentials: true,

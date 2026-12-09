@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Length,
   Min,
@@ -29,8 +30,7 @@ export class CreateSubmissionDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(20)
-  @IsString({ each: true })
-  @Length(1, 500, { each: true })
+  @IsUrl({ require_tld: true, require_protocol: true }, { each: true })
   postUrls!: string[];
 
   @IsArray()
