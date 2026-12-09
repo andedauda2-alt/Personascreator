@@ -58,7 +58,7 @@ export default function EditCampaignPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
 
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
+  const [_campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 

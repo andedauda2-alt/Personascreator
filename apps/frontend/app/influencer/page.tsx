@@ -6,7 +6,6 @@ import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
 import { requireRole } from "@/lib/auth";
 import { serverFetch, formatNGN, type Campaign, type Submission } from "@/lib/api";
-import AcceptInvitationButton from "./AcceptInvitationButton";
 import SubmitEvidenceForm from "./SubmitEvidenceForm";
 
 export default async function InfluencerDashboardPage() {

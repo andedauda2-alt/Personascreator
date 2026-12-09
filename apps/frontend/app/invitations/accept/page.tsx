@@ -5,7 +5,6 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { getUser } from "@/lib/auth";
 import { serverFetch, type InvitationPreview } from "@/lib/api";
-import { cookies } from "next/headers";
 import AcceptButton from "./AcceptButton";
 
 interface Props {

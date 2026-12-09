@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ShieldCheck, Upload, CheckCircle2, XCircle, HelpCircle } from "lucide-react";
-import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { apiFetch } from "@/lib/api";
 
