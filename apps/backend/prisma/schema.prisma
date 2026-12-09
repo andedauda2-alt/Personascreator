@@ -23,6 +23,7 @@ datasource db {
 enum UserRole {
   BRAND
   INFLUENCER
+  SUPER_ADMIN
 }
 
 enum CampaignPlatform {
@@ -88,20 +89,24 @@ enum VerificationResult {
 // ─── Users and Profiles ───────────────────────────────────────────────────────
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         UserRole
-  name         String
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  role            UserRole
+  name            String
+  isActive        Boolean   @default(true) @map("is_active")
+  isVerified      Boolean   @default(false) @map("is_verified")
+  suspendedAt     DateTime? @map("suspended_at")
+  suspendedReason String?   @map("suspended_reason")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   brandProfile      BrandProfile?
   influencerProfile InfluencerProfile?
   ownedCampaigns    Campaign[]            @relation("CampaignOwner")
   submissions       Submission[]
   participations    CampaignParticipant[]
+  auditLogs         AuditLog[]
 
   @@map("users")
 }
@@ -324,4 +329,27 @@ model VerificationLog {
   checkedAt     DateTime           @default(now()) @map("checked_at")
 
   @@map("verification_logs")
+}
+
+// ─── Admin Audit Log ──────────────────────────────────────────────────────────
+
+// Every mutating action performed by a SUPER_ADMIN is recorded here.
+// adminId references the User who performed the action.
+// targetId / targetType are nullable — some actions (platform stats) have no target.
+model AuditLog {
+  id         String   @id @default(uuid())
+  adminId    String   @map("admin_id")
+  action     String   // e.g. "SUSPEND_USER", "REACTIVATE_USER", "MODERATE_CAMPAIGN"
+  targetType String?  @map("target_type") // "USER" | "CAMPAIGN" | "PLATFORM"
+  targetId   String?  @map("target_id")
+  metadata   Json?    // extra context — reason, old value, new value, etc.
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  admin User @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([adminId], name: "audit_logs_admin_id_idx")
+  @@index([targetType, targetId], name: "audit_logs_target_idx")
+  @@index([createdAt], name: "audit_logs_created_at_idx")
+  @@map("audit_logs")
 }

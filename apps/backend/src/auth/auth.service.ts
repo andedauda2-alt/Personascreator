@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ConflictException, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../users/users.service';
@@ -29,6 +29,10 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<{ user: SafeUser; token: string }> {
+    // Service-layer backstop: SUPER_ADMIN cannot be created via public registration.
+    if (dto.role === UserRole.SUPER_ADMIN) {
+      throw new BadRequestException('Invalid role');
+    }
     const existing = await this.users.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');

@@ -13,6 +13,7 @@ import { AssessmentModule } from './assessment/assessment.module';
 import { ReportsModule } from './reports/reports.module';
 import { BlockchainModule } from './blockchain/blockchain.module';
 import { VerificationModule } from './verification/verification.module';
+import { AdminModule } from './admin/admin.module';
 
 /**
  * AppModule — root NestJS module.
@@ -44,6 +45,7 @@ import { VerificationModule } from './verification/verification.module';
     ReportsModule,
     BlockchainModule,
     VerificationModule,
+    AdminModule,
   ],
   providers: [
     // Apply ThrottlerGuard globally via DI so it can access ThrottlerStorage

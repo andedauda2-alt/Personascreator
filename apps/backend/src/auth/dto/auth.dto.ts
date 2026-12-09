@@ -1,5 +1,17 @@
-import { IsEmail, IsEnum, IsOptional, IsString, Length, MaxLength, Matches } from 'class-validator';
+import {
+  IsEmail,
+  IsEnum,
+  IsNotIn,
+  IsOptional,
+  IsString,
+  Length,
+  MaxLength,
+  Matches,
+} from 'class-validator';
 import { UserRole } from '@prisma/client';
+
+/** Roles that may be used in the public registration form. */
+const PUBLIC_ROLES: UserRole[] = [UserRole.BRAND, UserRole.INFLUENCER];
 
 export class RegisterDto {
   @IsEmail()
@@ -17,6 +29,9 @@ export class RegisterDto {
   name!: string;
 
   @IsEnum(UserRole)
+  @IsNotIn([UserRole.SUPER_ADMIN], {
+    message: 'Invalid role',
+  })
   role!: UserRole;
 
   @IsOptional()
