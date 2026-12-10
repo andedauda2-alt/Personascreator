@@ -3,8 +3,9 @@ services:
     name: personascreator-api
     runtime: node
     rootDir: apps/backend
-    buildCommand: npm ci && npm run build && npx prisma generate
+    buildCommand: npm install && npm run build && npx prisma generate
     startCommand: node dist/main.js
+    env: node
     envVars:
       - key: NODE_ENV
         value: production
