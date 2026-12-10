@@ -73,10 +73,16 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  // Simple health check — used by Railway and load balancers
+  // Health check and root info endpoints
   const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.get('/health', (_req: unknown, res: { json: (o: object) => void }) => {
+    res.json({ status: 'ok' });
+  });
   expressApp.get('/api/v1/health', (_req: unknown, res: { json: (o: object) => void }) => {
     res.json({ status: 'ok' });
+  });
+  expressApp.get('/', (_req: unknown, res: { json: (o: object) => void }) => {
+    res.json({ name: 'PersonasCreator API', version: '1.0', status: 'ok', docs: '/api/v1' });
   });
 
   const port = process.env.PORT ?? 3001;
