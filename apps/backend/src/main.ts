@@ -73,6 +73,12 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
+  // Simple health check — used by Railway and load balancers
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.get('/api/v1/health', (_req: unknown, res: { json: (o: object) => void }) => {
+    res.json({ status: 'ok' });
+  });
+
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
 
